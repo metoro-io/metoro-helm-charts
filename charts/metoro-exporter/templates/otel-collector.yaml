@@ -37,6 +37,14 @@ data:
       transform/prometheus_label_compat:
         error_mode: ignore
         metric_statements:
+          # The Prometheus receiver stopped emitting these legacy resource attributes
+          # (RemoveLegacyResourceAttributes is stable and no longer has a feature gate).
+          # Restore them from their replacements so scraped series keep the same identity.
+          - context: resource
+            statements:
+              - set(attributes["net.host.name"], attributes["server.address"]) where attributes["net.host.name"] == nil and attributes["server.address"] != nil
+              - set(attributes["net.host.port"], attributes["server.port"]) where attributes["net.host.port"] == nil and attributes["server.port"] != nil
+              - set(attributes["http.scheme"], attributes["url.scheme"]) where attributes["http.scheme"] == nil and attributes["url.scheme"] != nil
           - context: datapoint
             statements:
               - set(attributes["job"], resource.attributes["service.name"]) where resource.attributes["service.name"] != nil
@@ -399,5 +407,41 @@ subjects:
 roleRef:
   kind: ClusterRole
   name: {{ $targetAllocatorServiceAccountName }}
+  apiGroup: rbac.authorization.k8s.io
+---
+# The target allocator (0.165.0, not 0.108.0) watches Secrets in its own namespace (OTELCOL_NAMESPACE)
+# to resolve ServiceMonitor/PodMonitor secret references. Without this its informer cache
+# never syncs and it serves no targets at all, so scraping silently stops.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $targetAllocatorServiceAccountName }}-secrets
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metoro.labels" . | nindent 4 }}
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $targetAllocatorServiceAccountName }}-secrets
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metoro.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $targetAllocatorServiceAccountName }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ $targetAllocatorServiceAccountName }}-secrets
   apiGroup: rbac.authorization.k8s.io
 {{- end -}}
