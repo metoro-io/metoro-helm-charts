@@ -216,7 +216,7 @@ serviceMonitorScraping:
       maxUnavailable: 1
     image:
       repository: quay.io/metoro/opentelemetry-collector
-      tag: "stable"
+      tag: "0.165.0"
       pullPolicy: Always
       imagePullSecrets: []
     resources: {}
@@ -235,7 +235,7 @@ serviceMonitorScraping:
       maxUnavailable: 1
     image:
       repository: quay.io/metoro/opentelemetry-target-allocator
-      tag: "stable"
+      tag: "0.165.0"
       pullPolicy: Always
       imagePullSecrets: []
     allocationStrategy: consistent-hashing
